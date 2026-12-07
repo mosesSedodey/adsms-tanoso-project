@@ -1,0 +1,13 @@
+# Operating system & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local reference packs / raw docx uploads
+adsms_php_starter/
+*.docx
+
+# Local environment / secrets
+.env
+config/secrets.php
