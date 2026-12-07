@@ -1,0 +1,10 @@
+erDiagram
+    USERS ||--o| LEARNERS : "has profile"
+    USERS ||--o| INSTRUCTORS : "has profile"
+    LEARNERS ||--o{ LESSONS : "books"
+    INSTRUCTORS ||--o{ LESSONS : "conducts"
+    VEHICLES ||--o{ LESSONS : "assigned to"
+    LEARNERS ||--o{ PAYMENTS : "makes"
+    LEARNERS ||--o{ SKILL_PROGRESS : "tracks"
+    INSTRUCTORS ||--o{ SKILL_PROGRESS : "evaluates"
+    LEARNERS ||--o{ EXAMS : "takes"
