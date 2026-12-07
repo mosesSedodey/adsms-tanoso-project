@@ -1,0 +1,275 @@
+/* AAMUSTED-Themed Stylesheet for ADSMS (NFR-02 Lightweight & Mobile-First) */
+:root {
+    --aamusted-maroon: #7B0C2E;
+    --aamusted-maroon-dark: #590720;
+    --aamusted-gold: #F5C518;
+    --aamusted-gold-soft: #FEF7D6;
+    --aamusted-green: #0A6B30;
+    --aamusted-green-soft: #E6F4EC;
+    --bg-light: #F7F8FA;
+    --surface: #FFFFFF;
+    --text-main: #1E293B;
+    --text-muted: #64748B;
+    --border: #E2E8F0;
+    --danger: #B91C1C;
+    --danger-soft: #FEE2E2;
+    --radius: 10px;
+    --shadow: 0 4px 14px rgba(15, 23, 42, 0.07);
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background-color: var(--bg-light);
+    color: var(--text-main);
+    line-height: 1.5;
+}
+
+/* Top Navigation Bar */
+.navbar {
+    background: linear-gradient(90deg, var(--aamusted-maroon-dark), var(--aamusted-maroon));
+    color: #fff;
+    padding: 0.75rem 1.5rem;
+    border-bottom: 4px solid var(--aamusted-gold);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    text-decoration: none;
+    color: #fff;
+}
+
+.brand img {
+    height: 44px;
+    width: auto;
+    background: #fff;
+    border-radius: 50%;
+    padding: 2px;
+}
+
+.brand-title {
+    font-weight: 700;
+    font-size: 1.05rem;
+    letter-spacing: 0.2px;
+}
+
+.brand-sub {
+    font-size: 0.75rem;
+    color: var(--aamusted-gold);
+    display: block;
+}
+
+.nav-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    font-size: 0.9rem;
+}
+
+.role-badge {
+    background: var(--aamusted-gold);
+    color: var(--aamusted-maroon-dark);
+    font-weight: 700;
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+}
+
+/* Layout Containers */
+.container {
+    max-width: 1120px;
+    margin: 1.5rem auto;
+    padding: 0 1rem;
+}
+
+.auth-wrapper {
+    min-height: calc(100vh - 80px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1.5rem 1rem;
+}
+
+.auth-card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    border-top: 5px solid var(--aamusted-maroon);
+    padding: 2rem;
+}
+
+.card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 1.25rem 1.5rem;
+    margin-bottom: 1.25rem;
+    border: 1px solid var(--border);
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 1rem;
+    padding-bottom: 0.6rem;
+    border-bottom: 2px solid var(--aamusted-gold-soft);
+}
+
+.card-header h2, .card-header h3 {
+    color: var(--aamusted-maroon);
+    font-size: 1.1rem;
+}
+
+/* Grid & Summary Cards */
+.grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.25rem;
+}
+
+.grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.25rem;
+}
+
+.stat-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.25rem;
+    box-shadow: var(--shadow);
+    border-left: 5px solid var(--aamusted-maroon);
+}
+
+.stat-card.green { border-left-color: var(--aamusted-green); }
+.stat-card.gold  { border-left-color: var(--aamusted-gold); }
+
+.stat-label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    font-weight: 600;
+}
+
+.stat-value {
+    font-size: 1.5rem;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-top: 0.25rem;
+}
+
+/* Forms & Buttons */
+.form-group {
+    margin-bottom: 1rem;
+}
+
+label {
+    display: block;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 0.35rem;
+    color: var(--text-main);
+}
+
+input, select, textarea {
+    width: 100%;
+    padding: 0.6rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 0.95rem;
+    background: #fff;
+}
+
+input:focus, select:focus, textarea:focus {
+    outline: none;
+    border-color: var(--aamusted-maroon);
+    box-shadow: 0 0 0 3px rgba(123, 12, 46, 0.12);
+}
+
+.btn {
+    display: inline-block;
+    padding: 0.6rem 1.1rem;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 0.9rem;
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    text-align: center;
+}
+
+.btn-primary {
+    background: var(--aamusted-maroon);
+    color: #fff;
+}
+.btn-primary:hover { background: var(--aamusted-maroon-dark); }
+
+.btn-green {
+    background: var(--aamusted-green);
+    color: #fff;
+}
+
+.btn-outline {
+    background: transparent;
+    border: 1px solid rgba(255,255,255,0.6);
+    color: #fff;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.82rem;
+}
+
+/* Alerts & Badges */
+.alert {
+    padding: 0.75rem 1rem;
+    border-radius: 6px;
+    margin-bottom: 1rem;
+    font-size: 0.9rem;
+}
+.alert-error { background: var(--danger-soft); color: var(--danger); border: 1px solid #FCA5A5; }
+.alert-success { background: var(--aamusted-green-soft); color: var(--aamusted-green); border: 1px solid #86EFAC; }
+.alert-info { background: var(--aamusted-gold-soft); color: #713F12; border: 1px solid var(--aamusted-gold); }
+
+.badge {
+    display: inline-block;
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+.badge-green { background: var(--aamusted-green-soft); color: var(--aamusted-green); }
+.badge-gold  { background: var(--aamusted-gold-soft); color: #854D0E; }
+.badge-maroon { background: #FCE7F3; color: var(--aamusted-maroon); }
+
+/* Tables */
+.table-wrap { overflow-x: auto; }
+table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+}
+th, td {
+    text-align: left;
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--border);
+}
+th {
+    background: #F8FAFC;
+    color: var(--aamusted-maroon);
+    font-weight: 700;
+}

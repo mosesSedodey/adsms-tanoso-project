@@ -1,0 +1,25 @@
+flowchart LR
+    Learner([Learner])
+    Instructor([Instructor])
+    Manager([Manager / Admin])
+    Paystack([Paystack MoMo API])
+    subgraph ADSMS [Almighty Driving School Management System]
+        UC1(Login & Role Access)
+        UC2(Book Driving Lesson)
+        UC3(View Schedule & Progress)
+        UC4(Pay Fees via MoMo)
+        UC5(Update Skill Checklist)
+        UC6(Register Learner & Assign Fleet)
+        UC7(Log Cash & Record Exam Results)
+    end
+    Learner --> UC1
+    Learner --> UC2
+    Learner --> UC3
+    Learner --> UC4
+    UC4 --> Paystack
+    Instructor --> UC1
+    Instructor --> UC3
+    Instructor --> UC5
+    Manager --> UC1
+    Manager --> UC6
+    Manager --> UC7

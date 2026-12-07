@@ -1,0 +1,19 @@
+sequenceDiagram
+    actor L as Learner
+    participant UI as Web Frontend
+    participant API as Backend Controller
+    participant DB as Relational DB
+    L->>UI: Select date, time slot & transmission
+    UI->>API: POST /api/book_lesson.php
+    API->>DB: Query lessons WHERE date & time overlap (instructor OR vehicle)
+    alt Resource Already Booked
+        DB-->>API: Conflict Found (count > 0)
+        API-->>UI: 409 Conflict ("Instructor or Vehicle unavailable")
+        UI-->>L: Display clash alert & suggest open slots
+    else Slot Available
+        DB-->>API: No Conflict (count == 0)
+        API->>DB: INSERT INTO lessons (status='Scheduled')
+        DB-->>API: Booking Confirmed (lesson_id)
+        API-->>UI: 201 Created
+        UI-->>L: Show confirmed lesson details
+    end
