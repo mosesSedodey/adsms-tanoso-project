@@ -26,9 +26,9 @@ echo "Running Automated Test: FR-04 Double-Booking Prevention...\n";
 assert($status1 === 201, "Expected 201 on first booking, got $status1");
 echo "[PASS] First booking succeeded (HTTP 201).\n";
 
-// Step 2: Conflicting booking on same vehicle & time (expects HTTP 409)
+// Step 2: Conflicting booking on same vehicle & time with another instructor (expects HTTP 409)
 [$status2, $res2] = postBooking($url, [
-    'learner_id' => 2, 'instructor_id' => 2, 'vehicle_id' => 1,
+    'learner_id' => 1, 'instructor_id' => 2, 'vehicle_id' => 1,
     'lesson_date' => '2026-12-15', 'start_time' => '09:00:00', 'end_time' => '10:00:00'
 ]);
 assert($status2 === 409, "Expected 409 Conflict on duplicate vehicle slot, got $status2");
