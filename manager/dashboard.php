@@ -37,6 +37,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_l
     }
 }
 
+// Handle Manager recording an Office Cash Payment (Module 3 — FR-05, FR-06)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_cash_payment') {
+    $lid = (int)($_POST['learner_id'] ?? 0);
+    $amt = (float)($_POST['amount'] ?? 0);
+    if ($lid > 0 && $amt > 0) {
+        try {
+            $pdo->beginTransaction();
+            $insP = $pdo->prepare("INSERT INTO payments (learner_id, amount, method, status) VALUES (?, ?, 'Cash', 'Success')");
+            $insP->execute([$lid, $amt]);
+            $updL = $pdo->prepare("UPDATE learners SET total_paid = total_paid + ? WHERE learner_id = ?");
+            $updL->execute([$amt, $lid]);
+            $pdo->commit();
+            $msg = "Cash payment of GHS " . number_format($amt, 2) . " recorded.";
+        } catch (PDOException $e) {
+            if ($pdo->inTransaction()) $pdo->rollBack();
+            $err = 'Could not record cash payment.';
+        }
+    } else {
+        $err = 'Select a learner and enter a valid amount.';
+    }
+}
+
+$recentLessons = $pdo->query("
+    SELECT ls.lesson_date, ls.start_time, ls.status, ul.full_name AS learner_name, ui.full_name AS instructor_name, v.plate_number
+    FROM lessons ls
+    JOIN learners l ON ls.learner_id = l.learner_id
+    JOIN users ul ON l.user_id = ul.user_id
+    JOIN instructors i ON ls.instructor_id = i.instructor_id
+    JOIN users ui ON i.user_id = ui.user_id
+    JOIN vehicles v ON ls.vehicle_id = v.vehicle_id
+    ORDER BY ls.lesson_date DESC, ls.start_time DESC
+    LIMIT 10
+")->fetchAll();
+
+$recentPayments = $pdo->query("
+    SELECT p.payment_id, p.amount, p.method, p.paystack_ref, p.status, p.paid_at, u.full_name AS learner_name
+    FROM payments p
+    JOIN learners l ON p.learner_id = l.learner_id
+    JOIN users u ON l.user_id = u.user_id
+    ORDER BY p.paid_at DESC
+    LIMIT 10
+")->fetchAll();
+
 $learners = $pdo->query("
     SELECT l.learner_id, u.full_name, u.email, u.phone, l.transmission_pref, l.total_fee_due, l.total_paid
     FROM learners l JOIN users u ON l.user_id = u.user_id
@@ -162,6 +205,85 @@ require_once __DIR__ . '/../includes/header.php';
                             <td><?= number_format((float)$l['total_paid'], 2) ?> / <?= number_format((float)$l['total_fee_due'], 2) ?></td>
                         </tr>
                     <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="grid-2">
+        <!-- Module 3: Record Office Cash Payment -->
+        <div class="card">
+            <div class="card-header">
+                <h3>Record Office Cash Payment (Module 3)</h3>
+            </div>
+            <form method="POST">
+                <input type="hidden" name="action" value="add_cash_payment">
+                <div class="form-group">
+                    <label>Select Learner</label>
+                    <select name="learner_id" required>
+                        <?php foreach ($learners as $l): ?>
+                            <option value="<?= (int)$l['learner_id'] ?>"><?= e($l['full_name']) ?> (Due: GHS <?= number_format(max(0, (float)$l['total_fee_due'] - (float)$l['total_paid']), 2) ?>)</option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Amount Paid (GHS)</label>
+                    <input type="number" name="amount" min="10" step="10" required value="200">
+                </div>
+                <button type="submit" class="btn btn-green">Record Cash Payment</button>
+            </form>
+        </div>
+
+        <!-- Module 2: Recent Scheduled Lessons -->
+        <div class="card">
+            <div class="card-header">
+                <h3>Recent Scheduled Lessons (Module 2)</h3>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Date &amp; Time</th><th>Learner</th><th>Instructor</th><th>Car</th></tr></thead>
+                    <tbody>
+                        <?php if (empty($recentLessons)): ?>
+                            <tr><td colspan="4" style="color:var(--text-muted);">No lessons scheduled yet.</td></tr>
+                        <?php else: ?>
+                            <?php foreach ($recentLessons as $rl): ?>
+                                <tr>
+                                    <td><?= e($rl['lesson_date']) ?> <?= e(substr($rl['start_time'], 0, 5)) ?></td>
+                                    <td><?= e($rl['learner_name']) ?></td>
+                                    <td><?= e($rl['instructor_name']) ?></td>
+                                    <td><?= e($rl['plate_number']) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- Module 3: Recent Payments Ledger -->
+    <div class="card">
+        <div class="card-header">
+            <h3>Recent Payments Ledger (Module 3)</h3>
+        </div>
+        <div class="table-wrap">
+            <table>
+                <thead><tr><th>Learner</th><th>Method</th><th>Reference</th><th>Amount (GHS)</th><th>Date</th><th>Receipt</th></tr></thead>
+                <tbody>
+                    <?php if (empty($recentPayments)): ?>
+                        <tr><td colspan="6" style="color:var(--text-muted);">No payments recorded yet.</td></tr>
+                    <?php else: ?>
+                        <?php foreach ($recentPayments as $rp): ?>
+                            <tr>
+                                <td><?= e($rp['learner_name']) ?></td>
+                                <td><?= e($rp['method']) ?></td>
+                                <td><code><?= e($rp['paystack_ref'] ?: 'CASH') ?></code></td>
+                                <td><strong><?= number_format((float)$rp['amount'], 2) ?></strong></td>
+                                <td><?= e($rp['paid_at']) ?></td>
+                                <td><a class="btn btn-primary" style="padding:0.25rem 0.6rem;font-size:0.8rem;" href="/almighty_driving_school/receipt.php?payment_id=<?= (int)$rp['payment_id'] ?>">Receipt</a></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
                 </tbody>
             </table>
         </div>
