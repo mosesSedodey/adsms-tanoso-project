@@ -26,6 +26,25 @@ $stmtLessons = $pdo->prepare("
 $stmtLessons->execute([$instructor['instructor_id']]);
 $assignedLessons = $stmtLessons->fetchAll();
 
+// Fetch learners for Module 4 Skill Checklist (FR-07, DR-02)
+$learnersList = $pdo->query("
+    SELECT l.learner_id, u.full_name, l.transmission_pref
+    FROM learners l JOIN users u ON l.user_id = u.user_id
+    ORDER BY u.full_name
+")->fetchAll();
+
+$coreSkills = ['Vehicle Controls', 'Hill Start', 'Three-Point Turn', 'Parallel Parking', 'Traffic Navigation'];
+
+$selectedLearnerId = (int)($_GET['learner_id'] ?? ($learnersList[0]['learner_id'] ?? 0));
+$skillMap = [];
+if ($selectedLearnerId) {
+    $skStmt = $pdo->prepare("SELECT skill_name, status, updated_at FROM skill_progress WHERE learner_id = ?");
+    $skStmt->execute([$selectedLearnerId]);
+    foreach ($skStmt->fetchAll() as $row) {
+        $skillMap[$row['skill_name']] = $row;
+    }
+}
+
 $pageTitle = 'Instructor Dashboard — ADSMS';
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -49,12 +68,44 @@ require_once __DIR__ . '/../includes/header.php';
 
         <div class="card">
             <div class="card-header">
-                <h3>Upcoming Sprint Module</h3>
-                <span class="badge badge-maroon">Rotation 3</span>
+                <h3>Digital Skill Checklist (Module 4 — FR-07)</h3>
+                <span class="badge badge-gold">DR-02</span>
             </div>
-            <ul style="padding-left:1.2rem; font-size:0.9rem;">
-                <li><strong>Module 4 (Weeks 7–8):</strong> Mobile Driving Skill Checklist &amp; Lesson Feedback</li>
-            </ul>
+            <form method="GET" style="margin-bottom:0.75rem;">
+                <label for="learner_select">Select Learner</label>
+                <select id="learner_select" name="learner_id" onchange="this.form.submit()">
+                    <?php foreach ($learnersList as $lr): ?>
+                        <option value="<?= (int)$lr['learner_id'] ?>" <?= $selectedLearnerId === (int)$lr['learner_id'] ? 'selected' : '' ?>>
+                            <?= e($lr['full_name']) ?> (<?= e($lr['transmission_pref']) ?>)
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </form>
+            <div id="skillAlert"></div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Driving Competency</th><th>Status</th><th>Update</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($coreSkills as $skill):
+                            $cur = $skillMap[$skill]['status'] ?? 'Not_Started';
+                        ?>
+                            <tr>
+                                <td><strong><?= e($skill) ?></strong></td>
+                                <td>
+                                    <select class="skill-status" data-skill="<?= e($skill) ?>">
+                                        <option value="Not_Started" <?= $cur === 'Not_Started' ? 'selected' : '' ?>>Not Started</option>
+                                        <option value="In_Progress" <?= $cur === 'In_Progress' ? 'selected' : '' ?>>In Progress</option>
+                                        <option value="Completed" <?= $cur === 'Completed' ? 'selected' : '' ?>>Completed</option>
+                                    </select>
+                                </td>
+                                <td>
+                                    <button type="button" class="btn btn-primary btn-save-skill" data-skill="<?= e($skill) ?>" style="padding:0.35rem 0.7rem;font-size:0.8rem;">Save</button>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 
@@ -87,5 +138,30 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </div>
+<script>
+document.querySelectorAll('.btn-save-skill').forEach(btn => {
+    btn.addEventListener('click', async function() {
+        const skill = this.dataset.skill;
+        const select = document.querySelector(`.skill-status[data-skill="${skill}"]`);
+        const alertBox = document.getElementById('skillAlert');
+        const res = await fetch('/almighty_driving_school/api/update_skill.php', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                learner_id: <?= (int)$selectedLearnerId ?>,
+                instructor_id: <?= (int)$instructor['instructor_id'] ?>,
+                skill_name: skill,
+                status: select.value
+            })
+        });
+        const data = await res.json();
+        if (res.ok) {
+            alertBox.innerHTML = '<div class="alert alert-success">' + data.message + ' (' + data.completed_skills + '/5 completed)</div>';
+        } else {
+            alertBox.innerHTML = '<div class="alert alert-error">' + (data.error || 'Update failed') + '</div>';
+        }
+    });
+});
+</script>
 </body>
 </html>
