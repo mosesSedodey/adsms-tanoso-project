@@ -59,6 +59,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_c
     }
 }
 
+// Handle Manager recording Mock/DVLA Exam & DR-03 Readiness Check (Module 4 — FR-08, DR-03)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_exam') {
+    $lid       = (int)($_POST['learner_id'] ?? 0);
+    $exam_type = $_POST['exam_type'] ?? 'Mock_Theory';
+    $score     = $_POST['score'] !== '' ? (int)$_POST['score'] : null;
+    $exam_date = $_POST['exam_date'] ?: date('Y-m-d');
+    $outcome   = $_POST['outcome'] ?? 'Pending';
+
+    if ($lid > 0) {
+        $chkL = $pdo->prepare("SELECT total_fee_due, total_paid, exam_ready FROM learners WHERE learner_id = ?");
+        $chkL->execute([$lid]);
+        $lrRow = $chkL->fetch();
+
+        $skCnt = $pdo->prepare("SELECT COUNT(DISTINCT skill_name) FROM skill_progress WHERE learner_id = ? AND status = 'Completed'");
+        $skCnt->execute([$lid]);
+        $doneSkills = (int)$skCnt->fetchColumn();
+
+        if ($exam_type === 'DVLA_Final' && (!$lrRow || $doneSkills < 5 || (float)$lrRow['total_paid'] < (float)$lrRow['total_fee_due'])) {
+            $err = "DR-03 Prerequisite Warning: Learner must complete all 5 core skills ($doneSkills/5 done) and settle full tuition before scheduling DVLA Final.";
+        } else {
+            $insE = $pdo->prepare("INSERT INTO exams (learner_id, exam_type, score, exam_date, outcome) VALUES (?, ?, ?, ?, ?)");
+            $insE->execute([$lid, $exam_type, $score, $exam_date, $outcome]);
+            $msg = "Exam record ($exam_type) saved.";
+        }
+    }
+}
+
+$recentExams = $pdo->query("
+    SELECT e.*, u.full_name AS learner_name
+    FROM exams e JOIN learners l ON e.learner_id = l.learner_id JOIN users u ON l.user_id = u.user_id
+    ORDER BY e.exam_id DESC LIMIT 10
+")->fetchAll();
+
 $recentLessons = $pdo->query("
     SELECT ls.lesson_date, ls.start_time, ls.status, ul.full_name AS learner_name, ui.full_name AS instructor_name, v.plate_number
     FROM lessons ls
@@ -286,6 +319,78 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Module 4: Mock & DVLA Exam Tracking (FR-08, DR-03) -->
+    <div class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <h3>Record Mock / DVLA Exam (Module 4)</h3>
+                <span class="badge badge-maroon">DR-03 Check</span>
+            </div>
+            <form method="POST">
+                <input type="hidden" name="action" value="add_exam">
+                <div class="form-group">
+                    <label>Learner</label>
+                    <select name="learner_id" required>
+                        <?php foreach ($learners as $l): ?>
+                            <option value="<?= (int)$l['learner_id'] ?>"><?= e($l['full_name']) ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Exam Type</label>
+                    <select name="exam_type">
+                        <option value="Mock_Theory">Mock Theory</option>
+                        <option value="Mock_Practical">Mock Practical</option>
+                        <option value="DVLA_Final">DVLA Final (Requires 5/5 Skills &amp; Full Fees)</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Score (%) — optional</label>
+                    <input type="number" name="score" min="0" max="100" placeholder="e.g. 85">
+                </div>
+                <div class="form-group">
+                    <label>Exam Date</label>
+                    <input type="date" name="exam_date" value="<?= date('Y-m-d') ?>">
+                </div>
+                <div class="form-group">
+                    <label>Outcome</label>
+                    <select name="outcome">
+                        <option value="Pending">Pending</option>
+                        <option value="Pass">Pass</option>
+                        <option value="Fail">Fail</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Exam Record</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>Recent Exam Records</h3>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Learner</th><th>Type</th><th>Score</th><th>Date</th><th>Outcome</th></tr></thead>
+                    <tbody>
+                        <?php if (empty($recentExams)): ?>
+                            <tr><td colspan="5" style="color:var(--text-muted);">No exams recorded yet.</td></tr>
+                        <?php else: ?>
+                            <?php foreach ($recentExams as $ex): ?>
+                                <tr>
+                                    <td><?= e($ex['learner_name']) ?></td>
+                                    <td><?= e(str_replace('_', ' ', $ex['exam_type'])) ?></td>
+                                    <td><?= $ex['score'] !== null ? e((string)$ex['score']) . '%' : '—' ?></td>
+                                    <td><?= e($ex['exam_date']) ?></td>
+                                    <td><span class="badge <?= $ex['outcome'] === 'Pass' ? 'badge-green' : 'badge-gold' ?>"><?= e($ex['outcome']) ?></span></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>

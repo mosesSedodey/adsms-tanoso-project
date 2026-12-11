@@ -44,6 +44,21 @@ $stmtPays = $pdo->prepare("SELECT * FROM payments WHERE learner_id = ? ORDER BY 
 $stmtPays->execute([$learner['learner_id']]);
 $payments = $stmtPays->fetchAll();
 
+// Module 4: Skill Progress & Exams (UR-04, DR-02)
+$coreSkills = ['Vehicle Controls', 'Hill Start', 'Three-Point Turn', 'Parallel Parking', 'Traffic Navigation'];
+$stmtSkills = $pdo->prepare("SELECT skill_name, status, updated_at FROM skill_progress WHERE learner_id = ?");
+$stmtSkills->execute([$learner['learner_id']]);
+$skillRows = [];
+foreach ($stmtSkills->fetchAll() as $sr) {
+    $skillRows[$sr['skill_name']] = $sr;
+}
+$completedCount = count(array_filter($skillRows, fn($r) => $r['status'] === 'Completed'));
+$progressPct = (int)round(($completedCount / count($coreSkills)) * 100);
+
+$stmtExams = $pdo->prepare("SELECT * FROM exams WHERE learner_id = ? ORDER BY exam_date DESC, exam_id DESC");
+$stmtExams->execute([$learner['learner_id']]);
+$exams = $stmtExams->fetchAll();
+
 $pageTitle = 'Learner Dashboard — ADSMS';
 require_once __DIR__ . '/../includes/header.php';
 ?>
@@ -194,6 +209,60 @@ require_once __DIR__ . '/../includes/header.php';
                     <?php endif; ?>
                 </tbody>
             </table>
+        </div>
+    </div>
+
+    <!-- Module 4: Practical Skill Progress & Exam Statuses (UR-04, DR-02) -->
+    <div class="grid-2">
+        <div class="card">
+            <div class="card-header">
+                <h3>Practical Skill Checklist (Module 4)</h3>
+                <span class="badge badge-gold"><?= $completedCount ?>/<?= count($coreSkills) ?> Completed</span>
+            </div>
+            <div class="progress-track">
+                <div class="progress-fill" style="width:<?= $progressPct ?>%;"></div>
+            </div>
+            <div class="table-wrap" style="margin-top:0.75rem;">
+                <table>
+                    <thead><tr><th>Competency</th><th>Status</th></tr></thead>
+                    <tbody>
+                        <?php foreach ($coreSkills as $cs):
+                            $st = $skillRows[$cs]['status'] ?? 'Not_Started';
+                            $badge = $st === 'Completed' ? 'badge-green' : ($st === 'In_Progress' ? 'badge-gold' : 'badge-maroon');
+                        ?>
+                            <tr>
+                                <td><?= e($cs) ?></td>
+                                <td><span class="badge <?= $badge ?>"><?= e(str_replace('_', ' ', $st)) ?></span></td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h3>Mock &amp; DVLA Exam Status (FR-08)</h3>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Exam</th><th>Date</th><th>Score</th><th>Outcome</th></tr></thead>
+                    <tbody>
+                        <?php if (empty($exams)): ?>
+                            <tr><td colspan="4" style="color:var(--text-muted);">No mock or DVLA exams recorded yet.</td></tr>
+                        <?php else: ?>
+                            <?php foreach ($exams as $ex): ?>
+                                <tr>
+                                    <td><?= e(str_replace('_', ' ', $ex['exam_type'])) ?></td>
+                                    <td><?= e($ex['exam_date']) ?></td>
+                                    <td><?= $ex['score'] !== null ? e((string)$ex['score']) . '%' : '—' ?></td>
+                                    <td><span class="badge <?= $ex['outcome'] === 'Pass' ? 'badge-green' : 'badge-gold' ?>"><?= e($ex['outcome']) ?></span></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
         </div>
     </div>
 </div>
