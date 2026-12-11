@@ -34,3 +34,16 @@ ADSMS digitizes learner registration, smart lesson scheduling (with automatic do
 2. Start **Apache** and **MySQL** in XAMPP Control Panel.
 3. Import `schema.sql` into MySQL (`adsms_db`).
 4. Open `http://localhost/almighty_driving_school/` in your browser.
+
+## Demo Accounts (Password: `Password123!`)
+- **Manager:** `manager@adsms.edu.gh`
+- **Instructor:** `kwame.mensah@adsms.edu.gh`
+- **Learner (Manual):** `kofi.adjei@aamusted.edu.gh`
+- **Learner (Automatic):** `abena.osei@aamusted.edu.gh`
+
+## Running Automated Tests (Week 8)
+```powershell
+php tests/test_booking_clash.php
+php tests/test_payment_module.php
+php tests/test_module4_skills.php
+```
