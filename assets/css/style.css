@@ -273,3 +273,24 @@ th {
     color: var(--aamusted-maroon);
     font-weight: 700;
 }
+
+/* Module 4 Progress Bar */
+.progress-track {
+    width: 100%;
+    height: 12px;
+    background: var(--border);
+    border-radius: 999px;
+    overflow: hidden;
+}
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--aamusted-maroon), var(--aamusted-green));
+    transition: width 0.3s ease;
+}
+
+/* Print Styles for Digital Receipts (FR-06) */
+@media print {
+    .navbar, .btn { display: none !important; }
+    body { background: #fff; }
+    .card { box-shadow: none; border: 1px solid #ccc; }
+}
