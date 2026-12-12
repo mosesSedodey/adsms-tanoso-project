@@ -126,6 +126,8 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
     margin-bottom: 1rem;
     padding-bottom: 0.6rem;
     border-bottom: 2px solid var(--aamusted-gold-soft);
@@ -148,6 +150,10 @@ body {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
     gap: 1.25rem;
+}
+
+.grid-2 > *, .grid-3 > *, .card {
+    min-width: 0;
 }
 
 .stat-card {
@@ -247,17 +253,22 @@ input:focus, select:focus, textarea:focus {
 
 .badge {
     display: inline-block;
-    padding: 0.2rem 0.55rem;
+    padding: 0.25rem 0.65rem;
     border-radius: 999px;
     font-size: 0.75rem;
     font-weight: 600;
+    white-space: nowrap;
+    flex-shrink: 0;
 }
 .badge-green { background: var(--aamusted-green-soft); color: var(--aamusted-green); }
 .badge-gold  { background: var(--aamusted-gold-soft); color: #854D0E; }
 .badge-maroon { background: #FCE7F3; color: var(--aamusted-maroon); }
 
 /* Tables */
-.table-wrap { overflow-x: auto; }
+.table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
 table {
     width: 100%;
     border-collapse: collapse;
@@ -272,6 +283,37 @@ th {
     background: #F8FAFC;
     color: var(--aamusted-maroon);
     font-weight: 700;
+    white-space: nowrap;
+}
+table select {
+    min-width: 145px;
+    white-space: nowrap;
+}
+td strong {
+    white-space: nowrap;
+}
+
+/* Responsive Breakpoints (Tablet & Mobile) */
+@media (max-width: 860px) {
+    .grid-2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .card {
+        padding: 1rem;
+    }
+    .btn, .btn-outline, .table-wrap .btn {
+        min-height: 44px !important;
+        padding: 0.55rem 0.95rem !important;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+    table select {
+        min-height: 44px;
+    }
 }
 
 /* Module 4 Progress Bar */
