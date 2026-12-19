@@ -10,7 +10,7 @@
 2. **SRS, Design & 3-Week Role Rotation (1.5 mins — Boateng Eric):**
    - Show `/docs/SRS_v2.md`, Mermaid UMLs (`/docs/uml/`), and GitHub commit/PR history proving all 5 members contributed across Rotations 1, 2, and 3.
 3. **Live Demo — Module 1 & 2 (2.5 mins — Iddi Abdul-Somed):**
-   - Log in as Learner (`kofi.adjei@aamusted.edu.gh` / `Password123!`).
+   - Log in as Learner (`kofi.adjei@gmail.com` / `Password123!`).
    - Show DR-01 (Manual learner only sees Manual vehicles) and book a slot.
    - Attempt to book the same car/time again -> show live HTTP `409 Conflict` double-booking rejection.
 4. **Live Demo — Module 3 & 4 (2.5 mins — Arthur Peter Amoah):**

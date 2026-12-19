@@ -2,10 +2,28 @@
 // manager/dashboard.php — Module 1: Manager/Admin Portal (FR-01, FR-02, FR-09)
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/auth.php';
+require_once __DIR__ . '/../config/paystack.php';
 requireRole('manager');
 
 $msg = '';
 $err = '';
+
+// Handle Manager saving Paystack API keys
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_paystack') {
+    $pk = trim($_POST['public_key'] ?? '');
+    $sk = trim($_POST['secret_key'] ?? '');
+    $cur = getPaystackConfig();
+    if ($sk === '' && $cur['secret_key'] !== '') {
+        $sk = $cur['secret_key']; // Keep existing secret key if left blank
+    }
+    $mode = (str_starts_with($pk, 'pk_') && str_starts_with($sk, 'sk_')) ? 'paystack_test' : 'sandbox_mock';
+    if (savePaystackConfig($pk, $sk, $mode)) {
+        $msg = 'Paystack payment settings saved successfully.';
+    } else {
+        $err = 'Could not save Paystack settings.';
+    }
+}
+$psConfig = getPaystackConfig();
 
 // Handle Manager registering a new Learner (FR-02)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_learner') {
@@ -13,9 +31,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_l
     $email     = trim($_POST['email'] ?? '');
     $phone     = trim($_POST['phone'] ?? '');
     $trans     = ($_POST['transmission_pref'] ?? 'Manual') === 'Automatic' ? 'Automatic' : 'Manual';
-    $password  = $_POST['password'] ?: 'Password123!';
+    $password  = $_POST['password'] ?? '';
 
-    if ($full_name && $email && $phone) {
+    if (!$full_name || !filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^[0-9]{10}$/', $phone) || strlen($password) < 6) {
+        $err = 'Please enter a valid name, email address, 10-digit phone number, and password (min 6 chars).';
+    } else {
         try {
             $pdo->beginTransaction();
             $hash = password_hash($password, PASSWORD_BCRYPT);
@@ -32,8 +52,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_l
             if ($pdo->inTransaction()) $pdo->rollBack();
             $err = ($e->getCode() == 23000) ? 'Email already exists.' : 'Could not register learner.';
         }
-    } else {
-        $err = 'Please fill in all learner details.';
     }
 }
 
@@ -77,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'add_e
         $doneSkills = (int)$skCnt->fetchColumn();
 
         if ($exam_type === 'DVLA_Final' && (!$lrRow || $doneSkills < 5 || (float)$lrRow['total_paid'] < (float)$lrRow['total_fee_due'])) {
-            $err = "DR-03 Prerequisite Warning: Learner must complete all 5 core skills ($doneSkills/5 done) and settle full tuition before scheduling DVLA Final.";
+            $err = "Prerequisite Not Met: Learner must complete all 5 core skills ($doneSkills/5 done) and settle full tuition before scheduling DVLA Final.";
         } else {
             $insE = $pdo->prepare("INSERT INTO exams (learner_id, exam_type, score, exam_date, outcome) VALUES (?, ?, ?, ?, ?)");
             $insE->execute([$lid, $exam_type, $score, $exam_date, $outcome]);
@@ -133,10 +151,25 @@ $totalPending   = max(0, $totalDue - $totalCollected);
 $pageTitle = 'Manager Dashboard — ADSMS';
 require_once __DIR__ . '/../includes/header.php';
 ?>
-<div class="container">
+<div class="dash-layout">
+    <div class="mobile-bar">
+        <strong id="mobileSectionLabel" style="color:var(--aamusted-maroon);">Overview</strong>
+        <button type="button" class="menu-toggle" onclick="toggleSidebar()">☰ Menu</button>
+    </div>
+    <aside class="sidebar" id="dashSidebar">
+        <div class="sidebar-label">Manager Portal</div>
+        <button type="button" class="nav-item active" onclick="showTab('sec-overview', this)">Overview</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-learners', this)">Learners &amp; Fleet</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-payments', this)">Payments &amp; Cash</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-lessons', this)">Scheduled Lessons</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-exams', this)">Exams</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-paystack', this)">Paystack Settings</button>
+    </aside>
+    <main class="dash-main">
+        <section id="sec-overview" class="tab-panel active">
     <div class="card-header" style="border:none; margin-bottom:0.5rem;">
         <h2>Manager &amp; Admin Dashboard</h2>
-        <span class="badge badge-gold">Module 1: Users &amp; Fleet</span>
+        <span class="badge badge-gold">Operations Overview</span>
     </div>
 
     <?php if ($msg): ?><div class="alert alert-success"><?= e($msg) ?></div><?php endif; ?>
@@ -153,18 +186,21 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="stat-value">GHS <?= number_format($totalPending, 2) ?></div>
         </div>
         <div class="stat-card">
-            <div class="stat-label">Registered Learners / Fleet</div>
-            <div class="stat-value"><?= count($learners) ?> Learners · <?= count($vehicles) ?> Cars</div>
+            <div class="stat-label">Registered Learners</div>
+            <div class="stat-value"><?= count($learners) ?> Learners</div>
         </div>
     </div>
 
     <div class="grid-2">
+        </section>
+        <section id="sec-learners" class="tab-panel">
+        <div class="grid-2">
         <!-- Register Learner Form -->
         <div class="card">
             <div class="card-header">
-                <h3>Register New Learner (FR-02)</h3>
+                <h3>Register New Learner</h3>
             </div>
-            <form method="POST">
+            <form method="POST" autocomplete="off">
                 <input type="hidden" name="action" value="add_learner">
                 <div class="form-group">
                     <label>Full Name</label>
@@ -176,18 +212,24 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="form-group">
                     <label>Phone</label>
-                    <input type="text" name="phone" required>
+                    <input type="text" name="phone" required pattern="[0-9]{10}" maxlength="10" placeholder="0241234567">
                 </div>
                 <div class="form-group">
                     <label>Transmission Preference</label>
-                    <select name="transmission_pref">
+                    <select name="transmission_pref" required>
+                        <option value="" selected disabled>-- Select Transmission --</option>
                         <option value="Manual">Manual (GHS 1,500)</option>
                         <option value="Automatic">Automatic (GHS 1,700)</option>
                     </select>
                 </div>
                 <div class="form-group">
-                    <label>Temporary Password (default: Password123!)</label>
-                    <input type="text" name="password" value="Password123!">
+                    <label for="mgr_temp_pw">Temporary Password</label>
+                    <div class="password-wrap">
+                        <input type="password" id="mgr_temp_pw" name="password" required minlength="6" autocomplete="new-password" placeholder="Minimum 6 characters">
+                        <button type="button" class="toggle-pw" aria-label="Show or hide password" onclick="const p=document.getElementById('mgr_temp_pw'); p.type=p.type==='password'?'text':'password';">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>
+                    </div>
                 </div>
                 <button type="submit" class="btn btn-primary">Register Learner</button>
             </form>
@@ -196,7 +238,7 @@ require_once __DIR__ . '/../includes/header.php';
         <!-- 5-Vehicle Fleet Table -->
         <div class="card">
             <div class="card-header">
-                <h3>Tanoso Training Fleet (5 Vehicles)</h3>
+                <h3>Tanoso Training Fleet</h3>
             </div>
             <div class="table-wrap">
                 <table>
@@ -245,15 +287,18 @@ require_once __DIR__ . '/../includes/header.php';
 
     <div class="grid-2">
         <!-- Module 3: Record Office Cash Payment -->
+        </section>
+        <section id="sec-payments" class="tab-panel">
         <div class="card">
             <div class="card-header">
-                <h3>Record Office Cash Payment (Module 3)</h3>
+                <h3>Record Office Cash Payment</h3>
             </div>
-            <form method="POST">
+            <form method="POST" autocomplete="off">
                 <input type="hidden" name="action" value="add_cash_payment">
                 <div class="form-group">
                     <label>Select Learner</label>
                     <select name="learner_id" required>
+                        <option value="" selected disabled>-- Select Learner --</option>
                         <?php foreach ($learners as $l): ?>
                             <option value="<?= (int)$l['learner_id'] ?>"><?= e($l['full_name']) ?> (Due: GHS <?= number_format(max(0, (float)$l['total_fee_due'] - (float)$l['total_paid']), 2) ?>)</option>
                         <?php endforeach; ?>
@@ -261,43 +306,16 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="form-group">
                     <label>Amount Paid (GHS)</label>
-                    <input type="number" name="amount" min="10" step="10" required value="200">
+                    <input type="number" name="amount" min="10" step="10" required placeholder="Enter amount">
                 </div>
                 <button type="submit" class="btn btn-green">Record Cash Payment</button>
             </form>
         </div>
 
-        <!-- Module 2: Recent Scheduled Lessons -->
-        <div class="card">
-            <div class="card-header">
-                <h3>Recent Scheduled Lessons (Module 2)</h3>
-            </div>
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Date &amp; Time</th><th>Learner</th><th>Instructor</th><th>Car</th></tr></thead>
-                    <tbody>
-                        <?php if (empty($recentLessons)): ?>
-                            <tr><td colspan="4" style="color:var(--text-muted);">No lessons scheduled yet.</td></tr>
-                        <?php else: ?>
-                            <?php foreach ($recentLessons as $rl): ?>
-                                <tr>
-                                    <td><?= e($rl['lesson_date']) ?> <?= e(substr($rl['start_time'], 0, 5)) ?></td>
-                                    <td><?= e($rl['learner_name']) ?></td>
-                                    <td><?= e($rl['instructor_name']) ?></td>
-                                    <td><?= e($rl['plate_number']) ?></td>
-                                </tr>
-                            <?php endforeach; ?>
-                        <?php endif; ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>
-    </div>
-
     <!-- Module 3: Recent Payments Ledger -->
     <div class="card">
         <div class="card-header">
-            <h3>Recent Payments Ledger (Module 3)</h3>
+            <h3>Recent Payments</h3>
         </div>
         <div class="table-wrap">
             <table>
@@ -322,18 +340,48 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 
-    <!-- Module 4: Mock & DVLA Exam Tracking (FR-08, DR-03) -->
-    <div class="grid-2">
+        <!-- Module 2: Recent Scheduled Lessons -->
+        </section>
+        <section id="sec-lessons" class="tab-panel">
         <div class="card">
             <div class="card-header">
-                <h3>Record Mock / DVLA Exam (Module 4)</h3>
-                <span class="badge badge-maroon">DR-03 Check</span>
+                <h3>Recent Scheduled Lessons</h3>
             </div>
-            <form method="POST">
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Date &amp; Time</th><th>Learner</th><th>Instructor</th><th>Car</th></tr></thead>
+                    <tbody>
+                        <?php if (empty($recentLessons)): ?>
+                            <tr><td colspan="4" style="color:var(--text-muted);">No lessons scheduled yet.</td></tr>
+                        <?php else: ?>
+                            <?php foreach ($recentLessons as $rl): ?>
+                                <tr>
+                                    <td><?= e($rl['lesson_date']) ?> <?= e(substr($rl['start_time'], 0, 5)) ?></td>
+                                    <td><?= e($rl['learner_name']) ?></td>
+                                    <td><?= e($rl['instructor_name']) ?></td>
+                                    <td><?= e($rl['plate_number']) ?></td>
+                                </tr>
+                            <?php endforeach; ?>
+                        <?php endif; ?>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    <!-- Module 4: Mock & DVLA Exam Tracking (FR-08, DR-03) -->
+    </section>
+    <section id="sec-exams" class="tab-panel">
+        <div class="card">
+            <div class="card-header">
+                <h3>Record Mock / DVLA Exam</h3>
+                <span class="badge badge-maroon">Eligibility Check</span>
+            </div>
+            <form method="POST" autocomplete="off">
                 <input type="hidden" name="action" value="add_exam">
                 <div class="form-group">
                     <label>Learner</label>
                     <select name="learner_id" required>
+                        <option value="" selected disabled>-- Select Learner --</option>
                         <?php foreach ($learners as $l): ?>
                             <option value="<?= (int)$l['learner_id'] ?>"><?= e($l['full_name']) ?></option>
                         <?php endforeach; ?>
@@ -341,7 +389,8 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="form-group">
                     <label>Exam Type</label>
-                    <select name="exam_type">
+                    <select name="exam_type" required>
+                        <option value="" selected disabled>-- Select Exam Type --</option>
                         <option value="Mock_Theory">Mock Theory</option>
                         <option value="Mock_Practical">Mock Practical</option>
                         <option value="DVLA_Final">DVLA Final (Requires 5/5 Skills &amp; Full Fees)</option>
@@ -353,17 +402,42 @@ require_once __DIR__ . '/../includes/header.php';
                 </div>
                 <div class="form-group">
                     <label>Exam Date</label>
-                    <input type="date" name="exam_date" value="<?= date('Y-m-d') ?>">
+                    <input type="date" name="exam_date" required>
                 </div>
                 <div class="form-group">
                     <label>Outcome</label>
-                    <select name="outcome">
+                    <select name="outcome" required>
+                        <option value="" selected disabled>-- Select Outcome --</option>
                         <option value="Pending">Pending</option>
                         <option value="Pass">Pass</option>
                         <option value="Fail">Fail</option>
                     </select>
                 </div>
                 <button type="submit" class="btn btn-primary">Save Exam Record</button>
+            </form>
+        </div>
+
+        <!-- Paystack Gateway Settings -->
+        </section>
+        <section id="sec-paystack" class="tab-panel">
+        <div class="card">
+            <div class="card-header">
+                <h3>Paystack Gateway Settings</h3>
+                <span class="badge <?= $psConfig['mode'] === 'paystack_test' ? 'badge-green' : 'badge-gold' ?>">
+                    <?= $psConfig['mode'] === 'paystack_test' ? 'Paystack Test API' : 'Local Sandbox' ?>
+                </span>
+            </div>
+            <form method="POST" autocomplete="off">
+                <input type="hidden" name="action" value="save_paystack">
+                <div class="form-group">
+                    <label>Paystack Public Key</label>
+                    <input type="text" name="public_key" autocomplete="off" placeholder="pk_test_..." value="<?= e($psConfig['public_key']) ?>">
+                </div>
+                <div class="form-group">
+                    <label>Paystack Secret Key <?= $psConfig['secret_key'] ? '(Saved: ••••' . e(substr($psConfig['secret_key'], -4)) . ')' : '' ?></label>
+                    <input type="password" name="secret_key" autocomplete="new-password" placeholder="sk_test_... (leave blank to keep current)">
+                </div>
+                <button type="submit" class="btn btn-green">Save Paystack Settings</button>
             </form>
         </div>
 

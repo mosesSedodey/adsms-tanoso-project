@@ -38,8 +38,8 @@ ADSMS digitizes learner registration, smart lesson scheduling (with automatic do
 ## Demo Accounts (Password: `Password123!`)
 - **Manager:** `manager@adsms.edu.gh`
 - **Instructor:** `kwame.mensah@adsms.edu.gh`
-- **Learner (Manual):** `kofi.adjei@aamusted.edu.gh`
-- **Learner (Automatic):** `abena.osei@aamusted.edu.gh`
+- **Learner (Manual):** `kofi.adjei@gmail.com`
+- **Learner (Automatic):** `abena.osei@gmail.com`
 
 ## Running Automated Tests (Week 8)
 ```powershell

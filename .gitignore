@@ -11,3 +11,4 @@ adsms_php_starter/
 # Local environment / secrets
 .env
 config/secrets.php
+config/paystack_keys.json

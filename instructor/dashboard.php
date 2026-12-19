@@ -48,95 +48,110 @@ if ($selectedLearnerId) {
 $pageTitle = 'Instructor Dashboard — ADSMS';
 require_once __DIR__ . '/../includes/header.php';
 ?>
-<div class="container">
-    <div class="card-header" style="border:none; margin-bottom:0.5rem;">
-        <h2>Instructor Portal — <?= e($instructor['full_name']) ?></h2>
-        <span class="badge badge-green">Specialty: <?= e($instructor['specialty']) ?></span>
+<div class="dash-layout">
+    <div class="mobile-bar">
+        <strong id="mobileSectionLabel" style="color:var(--aamusted-maroon);">Profile</strong>
+        <button type="button" class="menu-toggle" onclick="toggleSidebar()">☰ Menu</button>
     </div>
-
-    <div class="grid-2">
-        <div class="card">
-            <div class="card-header">
-                <h3>Instructor Credentials (Module 1)</h3>
-                <span class="badge badge-green"><?= $instructor['active_status'] ? 'Active' : 'Inactive' ?></span>
+    <aside class="sidebar" id="dashSidebar">
+        <div class="sidebar-label">Instructor Portal</div>
+        <button type="button" class="nav-item active" onclick="showTab('sec-profile', this)">Instructor Profile</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-skills', this)">Skill Checklist</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-lessons', this)">Assigned Lessons</button>
+    </aside>
+    <main class="dash-main">
+        <section id="sec-profile" class="tab-panel active">
+            <div class="card-header" style="border:none; margin-bottom:0.5rem;">
+                <h2>Instructor Portal — <?= e($instructor['full_name']) ?></h2>
+                <span class="badge badge-green">Specialty: <?= e($instructor['specialty']) ?></span>
             </div>
-            <p><strong>DVLA License No:</strong> <?= e($instructor['license_number']) ?></p>
-            <p><strong>Email:</strong> <?= e($instructor['email']) ?></p>
-            <p><strong>Phone:</strong> <?= e($instructor['phone']) ?></p>
-            <p><strong>Transmission Specialty:</strong> <?= e($instructor['specialty']) ?></p>
-        </div>
-
-        <div class="card">
-            <div class="card-header">
-                <h3>Digital Skill Checklist (Module 4 — FR-07)</h3>
-                <span class="badge badge-gold">DR-02</span>
+            <div class="card">
+                <div class="card-header">
+                    <h3>Instructor Profile</h3>
+                    <span class="badge badge-green"><?= $instructor['active_status'] ? 'Active' : 'Inactive' ?></span>
+                </div>
+                <p><strong>DVLA License No:</strong> <?= e($instructor['license_number']) ?></p>
+                <p><strong>Email:</strong> <?= e($instructor['email']) ?></p>
+                <p><strong>Phone:</strong> <?= e($instructor['phone']) ?></p>
+                <p><strong>Transmission Specialty:</strong> <?= e($instructor['specialty']) ?></p>
             </div>
-            <form method="GET" style="margin-bottom:0.75rem;">
-                <label for="learner_select">Select Learner</label>
-                <select id="learner_select" name="learner_id" onchange="this.form.submit()">
-                    <?php foreach ($learnersList as $lr): ?>
-                        <option value="<?= (int)$lr['learner_id'] ?>" <?= $selectedLearnerId === (int)$lr['learner_id'] ? 'selected' : '' ?>>
-                            <?= e($lr['full_name']) ?> (<?= e($lr['transmission_pref']) ?>)
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-            </form>
-            <div id="skillAlert"></div>
-            <div class="table-wrap">
-                <table>
-                    <thead><tr><th>Driving Competency</th><th>Status</th><th>Update</th></tr></thead>
-                    <tbody>
-                        <?php foreach ($coreSkills as $skill):
-                            $cur = $skillMap[$skill]['status'] ?? 'Not_Started';
-                        ?>
-                            <tr>
-                                <td><strong><?= e($skill) ?></strong></td>
-                                <td>
-                                    <select class="skill-status" data-skill="<?= e($skill) ?>">
-                                        <option value="Not_Started" <?= $cur === 'Not_Started' ? 'selected' : '' ?>>Not Started</option>
-                                        <option value="In_Progress" <?= $cur === 'In_Progress' ? 'selected' : '' ?>>In Progress</option>
-                                        <option value="Completed" <?= $cur === 'Completed' ? 'selected' : '' ?>>Completed</option>
-                                    </select>
-                                </td>
-                                <td>
-                                    <button type="button" class="btn btn-primary btn-save-skill" data-skill="<?= e($skill) ?>" style="padding:0.35rem 0.7rem;font-size:0.8rem;">Save</button>
-                                </td>
-                            </tr>
+        </section>
+
+        <section id="sec-skills" class="tab-panel">
+            <div class="card">
+                <div class="card-header">
+                    <h3>Practical Skill Checklist</h3>
+                    <span class="badge badge-gold">DVLA Standard</span>
+                </div>
+                <form method="GET" style="margin-bottom:0.75rem;">
+                    <label for="learner_select">Select Learner</label>
+                    <select id="learner_select" name="learner_id" onchange="this.form.submit()">
+                        <?php foreach ($learnersList as $lr): ?>
+                            <option value="<?= (int)$lr['learner_id'] ?>" <?= $selectedLearnerId === (int)$lr['learner_id'] ? 'selected' : '' ?>>
+                                <?= e($lr['full_name']) ?> (<?= e($lr['transmission_pref']) ?>)
+                            </option>
                         <?php endforeach; ?>
-                    </tbody>
-                </table>
+                    </select>
+                </form>
+                <div id="skillAlert"></div>
+                <div class="table-wrap">
+                    <table>
+                        <thead><tr><th>Driving Competency</th><th>Status</th><th>Update</th></tr></thead>
+                        <tbody>
+                            <?php foreach ($coreSkills as $skill):
+                                $cur = $skillMap[$skill]['status'] ?? 'Not_Started';
+                            ?>
+                                <tr>
+                                    <td><strong><?= e($skill) ?></strong></td>
+                                    <td>
+                                        <select class="skill-status" data-skill="<?= e($skill) ?>">
+                                            <option value="Not_Started" <?= $cur === 'Not_Started' ? 'selected' : '' ?>>Not Started</option>
+                                            <option value="In_Progress" <?= $cur === 'In_Progress' ? 'selected' : '' ?>>In Progress</option>
+                                            <option value="Completed" <?= $cur === 'Completed' ? 'selected' : '' ?>>Completed</option>
+                                        </select>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="btn btn-primary btn-save-skill" data-skill="<?= e($skill) ?>" style="padding:0.35rem 0.7rem;font-size:0.8rem;">Save</button>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
             </div>
-        </div>
-    </div>
+        </section>
 
-    <div class="card">
-        <div class="card-header">
-            <h3>Assigned Driving Lessons (Module 2 — UR-08)</h3>
-        </div>
-        <div class="table-wrap">
-            <table>
-                <thead>
-                    <tr><th>Date</th><th>Time</th><th>Learner</th><th>Phone</th><th>Vehicle</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                    <?php if (empty($assignedLessons)): ?>
-                        <tr><td colspan="6" style="color:var(--text-muted);">No lessons assigned yet.</td></tr>
-                    <?php else: ?>
-                        <?php foreach ($assignedLessons as $ls): ?>
-                            <tr>
-                                <td><?= e($ls['lesson_date']) ?></td>
-                                <td><?= e(substr($ls['start_time'], 0, 5)) ?> – <?= e(substr($ls['end_time'], 0, 5)) ?></td>
-                                <td><?= e($ls['learner_name']) ?></td>
-                                <td><?= e($ls['learner_phone']) ?></td>
-                                <td><?= e($ls['vehicle_model']) ?> (<?= e($ls['plate_number']) ?>)</td>
-                                <td><span class="badge badge-green"><?= e($ls['status']) ?></span></td>
-                            </tr>
-                        <?php endforeach; ?>
-                    <?php endif; ?>
-                </tbody>
-            </table>
-        </div>
-    </div>
+        <section id="sec-lessons" class="tab-panel">
+            <div class="card">
+                <div class="card-header">
+                    <h3>Assigned Driving Lessons</h3>
+                </div>
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr><th>Date</th><th>Time</th><th>Learner</th><th>Phone</th><th>Vehicle</th><th>Status</th></tr>
+                        </thead>
+                        <tbody>
+                            <?php if (empty($assignedLessons)): ?>
+                                <tr><td colspan="6" style="color:var(--text-muted);">No lessons assigned yet.</td></tr>
+                            <?php else: ?>
+                                <?php foreach ($assignedLessons as $ls): ?>
+                                    <tr>
+                                        <td><?= e($ls['lesson_date']) ?></td>
+                                        <td><?= e(substr($ls['start_time'], 0, 5)) ?> – <?= e(substr($ls['end_time'], 0, 5)) ?></td>
+                                        <td><?= e($ls['learner_name']) ?></td>
+                                        <td><?= e($ls['learner_phone']) ?></td>
+                                        <td><?= e($ls['vehicle_model']) ?> (<?= e($ls['plate_number']) ?>)</td>
+                                        <td><span class="badge badge-green"><?= e($ls['status']) ?></span></td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            <?php endif; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </main>
 </div>
 <script>
 document.querySelectorAll('.btn-save-skill').forEach(btn => {
