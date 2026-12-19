@@ -2,7 +2,10 @@
 // learner/dashboard.php — Module 1: Learner Portal (FR-01, FR-02)
 require_once __DIR__ . '/../config/db.php';
 require_once __DIR__ . '/../config/auth.php';
+require_once __DIR__ . '/../config/paystack.php';
 requireRole('learner');
+$psConfig = getPaystackConfig();
+$usePaystackInline = ($psConfig['mode'] === 'paystack_test' && str_starts_with($psConfig['public_key'], 'pk_'));
 
 $stmt = $pdo->prepare("
     SELECT u.full_name, u.email, u.phone, l.learner_id, l.transmission_pref, l.total_fee_due, l.total_paid, l.exam_ready
@@ -62,7 +65,20 @@ $exams = $stmtExams->fetchAll();
 $pageTitle = 'Learner Dashboard — ADSMS';
 require_once __DIR__ . '/../includes/header.php';
 ?>
-<div class="container">
+<div class="dash-layout">
+    <div class="mobile-bar">
+        <strong id="mobileSectionLabel" style="color:var(--aamusted-maroon);">Overview &amp; Profile</strong>
+        <button type="button" class="menu-toggle" onclick="toggleSidebar()">☰ Menu</button>
+    </div>
+    <aside class="sidebar" id="dashSidebar">
+        <div class="sidebar-label">Learner Portal</div>
+        <button type="button" class="nav-item active" onclick="showTab('sec-overview', this)">Overview &amp; Profile</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-lessons', this)">Book &amp; View Lessons</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-payments', this)">Payments &amp; Receipts</button>
+        <button type="button" class="nav-item" onclick="showTab('sec-skills', this)">Skills &amp; Exams</button>
+    </aside>
+    <main class="dash-main">
+        <section id="sec-overview" class="tab-panel active">
     <div class="card-header" style="border:none; margin-bottom:0.5rem;">
         <h2>Welcome, <?= e($learner['full_name']) ?></h2>
         <span class="badge badge-gold">Transmission: <?= e($learner['transmission_pref']) ?></span>
@@ -84,11 +100,14 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <div class="grid-2">
+        </section>
+        <section id="sec-lessons" class="tab-panel">
+        <div class="grid-2">
         <!-- Module 2: Smart Lesson Booking -->
         <div class="card">
             <div class="card-header">
-                <h3>Book a Driving Lesson (Module 2)</h3>
-                <span class="badge badge-green">FR-03 / FR-04</span>
+                <h3>Book a Driving Lesson</h3>
+                <span class="badge badge-green">Live Availability</span>
             </div>
             <div id="bookingAlert"></div>
             <form id="bookLessonForm">
@@ -117,7 +136,7 @@ require_once __DIR__ . '/../includes/header.php';
                     </select>
                 </div>
                 <div class="form-group">
-                    <label for="vehicle_id">Training Vehicle (<?= e($learner['transmission_pref']) ?> Only — DR-01)</label>
+                    <label for="vehicle_id">Training Vehicle (<?= e($learner['transmission_pref']) ?>)</label>
                     <select id="vehicle_id" name="vehicle_id" required>
                         <?php foreach ($vehicles as $veh): ?>
                             <option value="<?= (int)$veh['vehicle_id'] ?>"><?= e($veh['model']) ?> [<?= e($veh['plate_number']) ?>]</option>
@@ -130,33 +149,53 @@ require_once __DIR__ . '/../includes/header.php';
 
         <div class="card">
             <div class="card-header">
-                <h3>My Learner Profile (Module 1)</h3>
+                <h3>My Learner Profile</h3>
                 <span class="badge badge-green">Active</span>
             </div>
-            <p><strong>Email:</strong> <?= e($learner['email']) ?></p>
-            <p><strong>Phone:</strong> <?= e($learner['phone']) ?></p>
-            <p><strong>Training Category:</strong> <?= e($learner['transmission_pref']) ?> (DR-01)</p>
-            <p><strong>Exam Readiness:</strong>
-                <?= $learner['exam_ready'] ? '<span class="badge badge-green">Ready for DVLA</span>' : '<span class="badge badge-gold">In Training</span>' ?>
-            </p>
+            <div class="table-wrap">
+                <table style="margin-bottom:0.5rem;">
+                    <tbody>
+                        <tr><td style="color:var(--text-muted); width:42%;">Full Name</td><td><strong><?= e($learner['full_name']) ?></strong></td></tr>
+                        <tr><td style="color:var(--text-muted);">Email Address</td><td><?= e($learner['email']) ?></td></tr>
+                        <tr><td style="color:var(--text-muted);">Phone Number</td><td><?= e($learner['phone']) ?></td></tr>
+                        <tr><td style="color:var(--text-muted);">Training Category</td><td><strong><?= e($learner['transmission_pref']) ?></strong></td></tr>
+                        <tr><td style="color:var(--text-muted);">Exam Readiness</td><td><?= $learner['exam_ready'] ? '<span class="badge badge-green">Ready for DVLA</span>' : '<span class="badge badge-gold">In Training</span>' ?></td></tr>
+                    </tbody>
+                </table>
+            </div>
             <hr style="margin:1rem 0; border:none; border-top:1px solid var(--border);">
-            <h4 style="color:var(--aamusted-maroon); margin-bottom:0.5rem;">Pay Tuition via Paystack MoMo (Module 3)</h4>
+            <h4 style="color:var(--aamusted-maroon); margin-bottom:0.5rem;">Pay Tuition via Mobile Money (Paystack)</h4>
             <div id="momoAlert"></div>
-            <form id="momoForm">
-                <input type="hidden" name="learner_id" value="<?= (int)$learner['learner_id'] ?>">
-                <div class="form-group">
-                    <label for="momo_amount">Amount (GHS)</label>
-                    <input type="number" id="momo_amount" name="amount" min="10" step="10" value="<?= $balance > 0 ? min(200, $balance) : 100 ?>" required>
-                </div>
-                <button type="submit" class="btn btn-green" style="width:100%;">Pay via Paystack MoMo (Sandbox)</button>
-            </form>
+                    <form id="momoForm" autocomplete="off">
+                        <input type="hidden" name="learner_id" value="<?= (int)$learner['learner_id'] ?>">
+                        <div class="form-group">
+                            <label for="momo_network">Mobile Money Network</label>
+                            <select id="momo_network" name="network" required>
+                                <option value="" selected disabled>-- Select Network --</option>
+                                <option value="MTN">MTN Mobile Money</option>
+                                <option value="Telecel">Telecel Cash</option>
+                                <option value="AirtelTigo">AT Money</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="momo_phone">MoMo Phone Number (10 digits)</label>
+                            <input type="text" id="momo_phone" name="phone" required pattern="[0-9]{10}" maxlength="10" placeholder="0241234567">
+                        </div>
+                        <div class="form-group">
+                            <label for="momo_amount">Amount (GHS)</label>
+                            <input type="number" id="momo_amount" name="amount" min="10" step="10" placeholder="Enter amount" required>
+                        </div>
+                        <button type="submit" class="btn btn-green" style="width:100%;">Pay via Paystack MoMo</button>
+                    </form>
         </div>
     </div>
 
     <!-- Payment History & Digital Receipts (FR-06) -->
+    </section>
+    <section id="sec-payments" class="tab-panel">
     <div class="card">
         <div class="card-header">
-            <h3>My Payment History &amp; Receipts (Module 3)</h3>
+            <h3>Payment History &amp; Receipts</h3>
         </div>
         <div class="table-wrap">
             <table>
@@ -186,7 +225,7 @@ require_once __DIR__ . '/../includes/header.php';
     <!-- Upcoming & Past Lessons -->
     <div class="card">
         <div class="card-header">
-            <h3>My Lesson Schedule (UR-02)</h3>
+            <h3>My Lesson Schedule</h3>
         </div>
         <div class="table-wrap">
             <table>
@@ -213,10 +252,12 @@ require_once __DIR__ . '/../includes/header.php';
     </div>
 
     <!-- Module 4: Practical Skill Progress & Exam Statuses (UR-04, DR-02) -->
+    </section>
+    <section id="sec-skills" class="tab-panel">
     <div class="grid-2">
         <div class="card">
             <div class="card-header">
-                <h3>Practical Skill Checklist (Module 4)</h3>
+                <h3>Practical Driving Skills</h3>
                 <span class="badge badge-gold"><?= $completedCount ?>/<?= count($coreSkills) ?> Completed</span>
             </div>
             <div class="progress-track">
@@ -242,7 +283,7 @@ require_once __DIR__ . '/../includes/header.php';
 
         <div class="card">
             <div class="card-header">
-                <h3>Mock &amp; DVLA Exam Status (FR-08)</h3>
+                <h3>Mock &amp; DVLA Exam Status</h3>
             </div>
             <div class="table-wrap">
                 <table>
@@ -266,6 +307,9 @@ require_once __DIR__ . '/../includes/header.php';
         </div>
     </div>
 </div>
+<?php if ($usePaystackInline): ?>
+<script src="https://js.paystack.co/v1/inline.js"></script>
+<?php endif; ?>
 <script>
 document.getElementById('bookLessonForm').addEventListener('submit', async function(e) {
     e.preventDefault();
@@ -290,19 +334,83 @@ document.getElementById('momoForm').addEventListener('submit', async function(e)
     e.preventDefault();
     const alertBox = document.getElementById('momoAlert');
     const fd = new FormData(this);
+    const amountGhs = parseFloat(fd.get('amount') || '0');
+    const learnerId = fd.get('learner_id');
+    const momoPhone = (fd.get('phone') || '').trim();
+    const momoNet   = fd.get('network') || '';
     const ref = 'ADSMS-MOMO-' + Date.now();
-    const url = '/almighty_driving_school/api/verify_paystack.php?reference=' + encodeURIComponent(ref)
-        + '&learner_id=' + encodeURIComponent(fd.get('learner_id'))
-        + '&amount=' + encodeURIComponent(fd.get('amount'));
-    const res = await fetch(url);
-    const data = await res.json();
-    if (res.ok) {
-        alertBox.innerHTML = '<div class="alert alert-success">' + data.message + ' (Ref: ' + data.receipt_ref + ')</div>';
-        setTimeout(() => location.reload(), 900);
-    } else {
-        alertBox.innerHTML = '<div class="alert alert-error">' + (data.error || 'Payment failed') + '</div>';
+
+    async function verifyAndSave(reference) {
+        const url = '/almighty_driving_school/api/verify_paystack.php?reference=' + encodeURIComponent(reference)
+            + '&learner_id=' + encodeURIComponent(learnerId)
+            + '&amount=' + encodeURIComponent(amountGhs);
+        const res = await fetch(url);
+        const data = await res.json();
+        if (res.ok) {
+            alertBox.innerHTML = '<div class="alert alert-success">' + data.message + ' (Ref: ' + data.receipt_ref + ')</div>';
+            setTimeout(() => location.reload(), 900);
+        } else {
+            alertBox.innerHTML = '<div class="alert alert-error">' + (data.error || 'Payment failed') + '</div>';
+        }
     }
+
+    <?php if ($usePaystackInline): ?>
+    if (typeof PaystackPop !== 'undefined') {
+        const handler = PaystackPop.setup({
+            key: <?= json_encode($psConfig['public_key']) ?>,
+            email: <?= json_encode($learner['email']) ?>,
+            amount: Math.round(amountGhs * 100),
+            currency: 'GHS',
+            ref: ref,
+            channels: ['mobile_money', 'card'],
+            callback: function(response) {
+                verifyAndSave(response.reference);
+            },
+            onClose: function() {
+                alertBox.innerHTML = '<div class="alert alert-info">Payment window closed.</div>';
+            }
+        });
+        handler.openIframe();
+        return;
+    }
+    <?php endif; ?>
+
+    document.getElementById('chkAmount').textContent = 'GHS ' + amountGhs.toFixed(2);
+    document.getElementById('chkNetwork').textContent = momoNet + ' Mobile Money';
+    document.getElementById('chkPhone').textContent = momoPhone;
+    document.getElementById('chkRef').textContent = ref;
+    document.getElementById('momoCheckoutModal').style.display = 'flex';
+
+    document.getElementById('chkConfirmBtn').onclick = async function() {
+        document.getElementById('momoCheckoutModal').style.display = 'none';
+        await verifyAndSave(ref);
+    };
+    document.getElementById('chkCancelBtn').onclick = function() {
+        document.getElementById('momoCheckoutModal').style.display = 'none';
+        alertBox.innerHTML = '<div class="alert alert-info">MoMo payment cancelled.</div>';
+    };
 });
 </script>
+<div id="momoCheckoutModal" style="display:none; position:fixed; inset:0; background:rgba(15,23,42,0.55); z-index:999; align-items:center; justify-content:center; padding:1rem;">
+    <div class="auth-card" style="max-width:380px;">
+        <div class="auth-hero" style="padding:1.25rem 1.5rem;">
+            <h2 style="font-size:1.2rem; margin:0;">Paystack MoMo Checkout</h2>
+            <p style="margin:0.2rem 0 0; font-size:0.82rem;">Almighty Driving School (ADSMS)</p>
+        </div>
+        <div class="auth-body" style="padding:1.25rem 1.5rem;">
+            <div style="background:var(--aamusted-green-soft); border:1px solid #86EFAC; border-radius:8px; padding:0.75rem 1rem; display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                <span style="font-size:0.85rem; font-weight:600; color:var(--aamusted-green);">Amount</span>
+                <strong id="chkAmount" style="font-size:1.25rem; color:var(--aamusted-green);">GHS 0.00</strong>
+            </div>
+            <p style="font-size:0.88rem; margin-bottom:0.4rem;"><strong>Network:</strong> <span id="chkNetwork"></span></p>
+            <p style="font-size:0.88rem; margin-bottom:0.4rem;"><strong>MoMo Number:</strong> <span id="chkPhone"></span></p>
+            <p style="font-size:0.8rem; color:var(--text-muted); margin-bottom:1.1rem;"><strong>Ref:</strong> <code id="chkRef"></code></p>
+            <div style="display:flex; gap:0.65rem;">
+                <button type="button" id="chkConfirmBtn" class="btn btn-green" style="flex:1;">Confirm &amp; Pay</button>
+                <button type="button" id="chkCancelBtn" class="btn btn-primary" style="background:#64748B; flex:1;">Cancel</button>
+            </div>
+        </div>
+    </div>
+</div>
 </body>
 </html>

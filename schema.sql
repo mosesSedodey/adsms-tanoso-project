@@ -102,8 +102,8 @@ INSERT IGNORE INTO users (user_id, full_name, email, phone, password_hash, role)
 (1, 'Samuel Ofori (Manager)', 'manager@adsms.edu.gh', '0244000001', '$2y$10$7hBzkU6Ex9hM1mHgv4ILHOCiW9mcJbU2hMzWKG84bhZkUIj9oYAO.', 'manager'),
 (2, 'Kwame Mensah', 'kwame.mensah@adsms.edu.gh', '0244000002', '$2y$10$7hBzkU6Ex9hM1mHgv4ILHOCiW9mcJbU2hMzWKG84bhZkUIj9oYAO.', 'instructor'),
 (3, 'Ama Boateng', 'ama.boateng@adsms.edu.gh', '0244000003', '$2y$10$7hBzkU6Ex9hM1mHgv4ILHOCiW9mcJbU2hMzWKG84bhZkUIj9oYAO.', 'instructor'),
-(4, 'Kofi Adjei', 'kofi.adjei@aamusted.edu.gh', '0551000001', '$2y$10$7hBzkU6Ex9hM1mHgv4ILHOCiW9mcJbU2hMzWKG84bhZkUIj9oYAO.', 'learner'),
-(5, 'Abena Osei', 'abena.osei@aamusted.edu.gh', '0551000002', '$2y$10$7hBzkU6Ex9hM1mHgv4ILHOCiW9mcJbU2hMzWKG84bhZkUIj9oYAO.', 'learner');
+(4, 'Kofi Adjei', 'kofi.adjei@gmail.com', '0551000001', '$2y$10$7hBzkU6Ex9hM1mHgv4ILHOCiW9mcJbU2hMzWKG84bhZkUIj9oYAO.', 'learner'),
+(5, 'Abena Osei', 'abena.osei@gmail.com', '0551000002', '$2y$10$7hBzkU6Ex9hM1mHgv4ILHOCiW9mcJbU2hMzWKG84bhZkUIj9oYAO.', 'learner');
 
 INSERT IGNORE INTO instructors (instructor_id, user_id, license_number, specialty, active_status) VALUES
 (1, 2, 'DVLA-INST-1042', 'Manual', TRUE),
